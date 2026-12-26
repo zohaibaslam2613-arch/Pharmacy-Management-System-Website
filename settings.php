@@ -477,8 +477,9 @@ include 'includes/layout_top.php';
 <!-- SUBPAGE 2: PHARMACY BRANDING & LOGO -->
 <div class="settings-panel">
   <div class="settings-heading pb-5 mb-6 border-b border-slate-100">
-    <?php if (!empty($pharmacy['logo_path']) && file_exists($pharmacy['logo_path'])): ?>
-      <img src="<?= e($pharmacy['logo_path']) ?>" class="w-16 h-16 rounded-2xl object-cover border border-[#CBD5E1] p-1 bg-slate-50">
+    <?php $brandingLogoUrl = appAssetExists($pharmacy['logo_path'] ?? '') ? appAssetUrl($pharmacy['logo_path']) : ''; ?>
+    <?php if ($brandingLogoUrl !== ''): ?>
+      <img src="<?= e($brandingLogoUrl) ?>" class="brand-logo w-16 h-16 rounded-2xl object-cover border border-[#CBD5E1] p-1 bg-slate-50">
     <?php else: ?>
       <div class="w-16 h-16 rounded-2xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center text-2xl"><i class="fa-solid fa-store"></i></div>
     <?php endif; ?>
@@ -649,12 +650,12 @@ include 'includes/layout_top.php';
             <?php foreach ($allUsers as $u):
               $isSelf = ((int)$u['id'] === $userId);
               $photoPath = $u['profile_image'] ?? '';
-              $photoFile = $photoPath ? __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $photoPath) : '';
+              $photoUrl = appAssetExists($photoPath) ? appAssetUrl($photoPath) : '';
             ?>
               <tr class="hover:bg-slate-50 transition">
                 <td class="p-4">
-                  <?php if ($photoFile && is_file($photoFile)): ?>
-                    <img src="<?= e($photoPath) ?>" alt="<?= e($u['name']) ?>" class="w-10 h-10 rounded-full object-cover border border-slate-200">
+                  <?php if ($photoUrl !== ''): ?>
+                    <img src="<?= e($photoUrl) ?>" alt="<?= e($u['name']) ?>" class="brand-avatar w-10 h-10 rounded-full object-cover border border-slate-200">
                   <?php else: ?>
                     <div class="w-10 h-10 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-bold"><?= e(strtoupper(substr($u['name'], 0, 1))) ?></div>
                   <?php endif; ?>
