@@ -16,6 +16,7 @@ $recentSales = $pdo->query("SELECT * FROM sales ORDER BY id DESC LIMIT 5")->fetc
 $refillsDue = (int)$pdo->query("SELECT COUNT(*) FROM customers WHERE next_refill_date IS NOT NULL AND next_refill_date <= DATE_ADD(CURDATE(), INTERVAL 7 DAY)")->fetchColumn();
 $totalUdhar = (float)$pdo->query("SELECT COALESCE(SUM(udhar_balance), 0) FROM customers WHERE udhar_balance > 0")->fetchColumn();
 $udharCustomersCount = (int)$pdo->query("SELECT COUNT(*) FROM customers WHERE udhar_balance > 0")->fetchColumn();
+$pharmacy = getPharmacySettings($pdo);
 
 $chartLabels = []; $chartValues = [];
 for ($i = 6; $i >= 0; $i--) {
@@ -260,7 +261,14 @@ include 'includes/layout_top.php';
   </a>
   <?php endif; ?>
 
+  <?php if (isAdmin() || isInventoryManager()): ?>
+  <div class="animate-fade-up delay-2 dashboard-stat-card dashboard-stat-stock cursor-pointer" role="link" tabindex="0"
+    aria-label="Open low stock and expiry alerts"
+    onclick="if (!event.target.closest('a,button')) window.location.href='low_stock.php'"
+    onkeydown="if ((event.key === 'Enter' || event.key === ' ') && event.target === this) { event.preventDefault(); window.location.href='low_stock.php'; }">
+  <?php else: ?>
   <div class="animate-fade-up delay-2 dashboard-stat-card dashboard-stat-stock">
+  <?php endif; ?>
     <div class="dashboard-stat-head">
       <p class="dashboard-stat-title">Low Stock (&lt;Min)</p>
       <span class="dashboard-stat-icon" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span>
@@ -272,23 +280,39 @@ include 'includes/layout_top.php';
     </span></p>
   </div>
 
+  <?php if (isAdmin() || isInventoryManager()): ?>
+  <a href="inventory.php" class="animate-fade-up delay-3 dashboard-stat-card dashboard-stat-catalog" aria-label="Open medicine inventory catalog">
+  <?php else: ?>
   <div class="animate-fade-up delay-3 dashboard-stat-card dashboard-stat-catalog">
+  <?php endif; ?>
     <div class="dashboard-stat-head">
       <p class="dashboard-stat-title">Medicine Catalog</p>
       <span class="dashboard-stat-icon" aria-hidden="true"><i class="fa-solid fa-capsules"></i></span>
     </div>
     <h3 class="dashboard-stat-value counter" data-target="<?= (int)$totalMeds ?>">0</h3>
     <p class="dashboard-stat-footer"><i class="fa-solid fa-prescription-bottle-medical text-[#0E7490]" aria-hidden="true"></i><span>Medicine records</span></p>
+  <?php if (isAdmin() || isInventoryManager()): ?>
+  </a>
+  <?php else: ?>
   </div>
+  <?php endif; ?>
 
+  <?php if (isAdmin() || isInventoryManager()): ?>
+  <a href="low_stock.php" class="animate-fade-up delay-3 dashboard-stat-card dashboard-stat-expiry" aria-label="Open expiry and refill alerts">
+  <?php else: ?>
   <div class="animate-fade-up delay-3 dashboard-stat-card dashboard-stat-expiry">
+  <?php endif; ?>
     <div class="dashboard-stat-head">
       <p class="dashboard-stat-title">Expiry &amp; Refills</p>
       <span class="dashboard-stat-icon" aria-hidden="true"><i class="fa-solid fa-calendar-xmark"></i></span>
     </div>
     <h3 class="dashboard-stat-value counter" data-target="<?= count($expList) ?>">0</h3>
     <p class="dashboard-stat-footer"><i class="fa-solid fa-clock text-[#7C3AED]" aria-hidden="true"></i><span><?= $refillsDue ?> refills due (&le;7d)</span></p>
+  <?php if (isAdmin() || isInventoryManager()): ?>
+  </a>
+  <?php else: ?>
   </div>
+  <?php endif; ?>
 </div>
 
 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">

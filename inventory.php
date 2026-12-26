@@ -436,6 +436,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash'] = ['type' => 'error', 'msg' => 'Another medicine already uses this brand name. Each brand must be unique.'];
             header('Location: inventory.php'); exit;
         }
+        $additionalVariants = [];
+        $submittedVariants = $_POST['variants'] ?? [];
+        if (!is_array($submittedVariants)) {
+            $_SESSION['flash'] = ['type' => 'error', 'msg' => 'Medicine strength entries are invalid.'];
+            header('Location: inventory.php'); exit;
+        }
+        $isValidVariantDate = static function (string $value): bool {
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+            $errors = DateTimeImmutable::getLastErrors();
+            return $date
+                && ($errors === false || ($errors['warning_count'] === 0 && $errors['error_count'] === 0))
+                && $date->format('Y-m-d') === $value;
+        };
+        foreach ($submittedVariants as $variantIndex => $variant) {
+            if ($variantIndex === 0) continue;
+            if (!is_array($variant)) {
+                $_SESSION['flash'] = ['type' => 'error', 'msg' => 'A new medicine strength entry is invalid.'];
+                header('Location: inventory.php'); exit;
+            }
+            $variantValue = static fn($field): string => is_scalar($variant[$field] ?? null) ? trim((string)$variant[$field]) : '';
+            $strength = $variantValue('strength');
+            $batchNo = $variantValue('batch_no');
+            $variantManufacturingDate = $variantValue('manufacturing_date');
+            $variantExpiryDate = $variantValue('expiry_date');
+            $variantQuantity = filter_var($variantValue('quantity'), FILTER_VALIDATE_INT);
+            $variantMinStock = filter_var($variantValue('min_stock'), FILTER_VALIDATE_INT);
+            $variantCostPrice = $variantValue('cost_price');
+            $variantSellingPrice = $variantValue('selling_price');
+            if ($strength === '' || $batchNo === ''
+                || !$isValidVariantDate($variantManufacturingDate) || !$isValidVariantDate($variantExpiryDate)
+                || $variantManufacturingDate > $variantExpiryDate
+                || $variantQuantity === false || $variantQuantity < 0
+                || $variantMinStock === false || $variantMinStock < 1
+                || !is_numeric($variantCostPrice) || !is_finite((float)$variantCostPrice) || (float)$variantCostPrice < 0
+                || !is_numeric($variantSellingPrice) || !is_finite((float)$variantSellingPrice) || (float)$variantSellingPrice < 0) {
+                $_SESSION['flash'] = ['type' => 'error', 'msg' => 'Each added strength needs a valid strength, batch, dates, stock quantity, minimum stock, cost price, and selling price.'];
+                header('Location: inventory.php'); exit;
+            }
+            $additionalVariants[] = [
+                $strength, $batchNo, $variantManufacturingDate, $variantExpiryDate,
+                $variantQuantity, (float)$variantCostPrice, (float)$variantSellingPrice, $variantMinStock
+            ];
+        }
         $pdo->beginTransaction();
         try {
             $groupPlaceholders = implode(',', array_fill(0, count($groupMedicineIds), '?'));
@@ -450,12 +493,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     (int)$editValue('quantity'), (float)$editValue('cost_price'), (float)$editValue('selling_price'),
                     $minStock, $medicineId
                 ]);
+            if ($additionalVariants) {
+                $insert = $pdo->prepare('INSERT INTO medicines (name, generic_name, strength, manufacturer, category, batch_no, manufacturing_date, expiry_date, quantity, cost_price, selling_price, min_stock) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                foreach ($additionalVariants as $variant) {
+                    $insert->execute([
+                        $name, $genericName ?: null, $variant[0], $manufacturerName ?: null, $category,
+                        $variant[1], $variant[2], $variant[3], $variant[4], $variant[5], $variant[6], $variant[7]
+                    ]);
+                }
+            }
             $pdo->commit();
         } catch (Throwable $error) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             throw $error;
         }
-        $_SESSION['flash'] = ['type' => 'success', 'msg' => 'Medicine updated successfully!'];
+        $_SESSION['flash'] = [
+            'type' => 'success',
+            'msg' => 'Medicine updated successfully!' . ($additionalVariants ? ' ' . count($additionalVariants) . ' new strength variant(s) added.' : '')
+        ];
     } elseif ($action === 'delete') {
         $medicineId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
         if ($medicineId === false || $medicineId < 1) {
@@ -749,19 +804,19 @@ document.querySelectorAll('.inventory-variant-select').forEach(select => {
   });
 });
 
-function addMedicineVariant(data = {}) {
+function addMedicineVariant(data = {}, isAdditional = false) {
   const container = document.getElementById('medicineVariants');
   const index = medicineVariantIndex++;
   const fragment = document.getElementById('medicineVariantTemplate').content.cloneNode(true);
   const row = fragment.querySelector('.medicine-variant');
   const isEdit = document.getElementById('formAction').value === 'edit';
+  row.dataset.additionalVariant = isAdditional ? '1' : '0';
 
   row.querySelectorAll('[data-field]').forEach(input => {
     const field = input.dataset.field;
     input.name = `variants[${index}][${field}]`;
     input.value = data[field] == null ? (field === 'min_stock' ? '15' : '') : data[field];
-    if (field === 'strength') input.required = !isEdit;
-    if (field === 'manufacturing_date') input.required = !isEdit;
+    if (field === 'strength' || field === 'manufacturing_date') input.required = !isEdit || isAdditional;
   });
   row.querySelector('.remove-medicine-variant').addEventListener('click', () => {
     row.remove();
@@ -773,9 +828,12 @@ function addMedicineVariant(data = {}) {
 
 function updateMedicineVariantControls() {
   const isEdit = document.getElementById('formAction').value === 'edit';
-  document.getElementById('addStrengthButton').classList.toggle('hidden', isEdit);
+  document.getElementById('addStrengthButton').classList.remove('hidden');
   const rows = document.querySelectorAll('#medicineVariants .medicine-variant');
-  rows.forEach(row => row.querySelector('.remove-medicine-variant').classList.toggle('hidden', isEdit || rows.length < 2));
+  rows.forEach(row => {
+    const canRemove = isEdit ? row.dataset.additionalVariant === '1' : rows.length > 1;
+    row.querySelector('.remove-medicine-variant').classList.toggle('hidden', !canRemove);
+  });
 }
 
 function openModal(mode, data = null) {
@@ -835,7 +893,10 @@ function confirmDelete(id, name, strength = '') {
 window.openMedicineAddModal = () => openModal('add');
 window.openMedicineEditModal = data => openModal('edit', data);
 window.confirmMedicineDelete = confirmDeleteFromButton;
-window.addMedicineVariant = addMedicineVariant;
+window.addMedicineVariant = () => addMedicineVariant(
+  {},
+  document.getElementById('formAction').value === 'edit'
+);
 window.closeMedicineModal = closeModal;
 <?php endif; ?>
 

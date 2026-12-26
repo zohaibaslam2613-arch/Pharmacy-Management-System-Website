@@ -173,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             header("Location: settings.php?tab=security"); exit;
         }
 
-        $chk = $pdo->prepare("SELECT id FROM users WHERE username = ? AND id != ?");
+        $chk = $pdo->prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?");
         $chk->execute([$newUsername, $userId]);
         if ($chk->fetch()) {
             $_SESSION['flash'] = ['type' => 'error', 'msg' => 'Username is already taken!'];
@@ -259,31 +259,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Admin User Management
-    if ($action === 'update_user_photo') {
-        $targetId = (int)($_POST['target_id'] ?? 0);
-        $stmt = $pdo->prepare("SELECT profile_image FROM users WHERE id = ?");
-        $stmt->execute([$targetId]);
-        $oldPhoto = $stmt->fetchColumn();
-        if ($oldPhoto === false) {
-            $_SESSION['flash'] = ['type' => 'error', 'msg' => 'User not found.'];
-        } else {
-            try {
-                $newPhoto = storeUserProfilePhoto($_FILES['profile_image'] ?? [], $targetId);
-            } catch (RuntimeException $error) {
-                $_SESSION['flash'] = ['type' => 'error', 'msg' => $error->getMessage()];
-            }
-            if (isset($newPhoto)) {
-                $pdo->prepare("UPDATE users SET profile_image = ? WHERE id = ?")->execute([$newPhoto, $targetId]);
-                if ($targetId === $userId) {
-                    $_SESSION['profile_image'] = $newPhoto;
-                }
-                $removedOldPhoto = deleteUserProfilePhoto($oldPhoto);
-                $_SESSION['flash'] = $removedOldPhoto
-                    ? ['type' => 'success', 'msg' => 'User photo updated successfully!']
-                    : ['type' => 'warning', 'msg' => 'Photo updated, but the previous photo could not be removed.'];
-            }
-        }
-    } elseif ($action === 'add_user') {
+    if ($action === 'add_user') {
         $name = is_string($_POST['name'] ?? null) ? trim($_POST['name']) : '';
         $uname = is_string($_POST['username'] ?? null) ? trim($_POST['username']) : '';
         $pass = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
@@ -297,18 +273,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!in_array($role, ['Admin', 'POS Manager', 'Inventory Manager'], true)) {
             $_SESSION['flash'] = ['type' => 'error', 'msg' => 'Select a valid user role.'];
         } else {
-            $chk = $pdo->prepare("SELECT id FROM users WHERE username = ?");
+            $chk = $pdo->prepare("SELECT id FROM users WHERE LOWER(username) = LOWER(?)");
             $chk->execute([$uname]);
             if ($chk->fetch()) {
                 $_SESSION['flash'] = ['type' => 'error', 'msg' => 'Username already exists!'];
             } else {
-                $pdo->prepare("INSERT INTO users (name, username, password, role) VALUES (?, ?, ?, ?)")
-                    ->execute([$name, $uname, password_hash($pass, PASSWORD_DEFAULT), $role]);
-                if ($role === 'Admin') {
-                    triggerSecurityLock($pdo, "New Admin user '$uname' created by " . $_SESSION['user_name']);
-                    header("Location: locked.php"); exit;
+                $profileImage = null;
+                $userCreated = false;
+                $pdo->beginTransaction();
+                try {
+                    $pdo->prepare("INSERT INTO users (name, username, password, role) VALUES (?, ?, ?, ?)")
+                        ->execute([$name, $uname, password_hash($pass, PASSWORD_DEFAULT), $role]);
+                    $newUserId = (int)$pdo->lastInsertId();
+                    if (isset($_FILES['profile_image']) && ($_FILES['profile_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                        $profileImage = storeUserProfilePhoto($_FILES['profile_image'], $newUserId);
+                        $pdo->prepare("UPDATE users SET profile_image = ? WHERE id = ?")->execute([$profileImage, $newUserId]);
+                    }
+                    $pdo->commit();
+                    $userCreated = true;
+                } catch (Throwable $error) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    if ($profileImage !== null && !deleteUserProfilePhoto($profileImage)) {
+                        throw new RuntimeException('User creation failed and the uploaded profile photo could not be removed.', 0, $error);
+                    }
+                    if ($error instanceof RuntimeException) {
+                        $_SESSION['flash'] = ['type' => 'error', 'msg' => $error->getMessage()];
+                    } else {
+                        throw $error;
+                    }
                 }
-                $_SESSION['flash'] = ['type' => 'success', 'msg' => "New $role user created!"];
+                if ($userCreated) {
+                    if ($role === 'Admin') {
+                        triggerSecurityLock($pdo, "New Admin user '$uname' created by " . $_SESSION['user_name']);
+                        header("Location: locked.php"); exit;
+                    }
+                    $_SESSION['flash'] = ['type' => 'success', 'msg' => "New $role user created!"];
+                }
             }
         }
     } elseif ($action === 'change_user_password') {
@@ -659,12 +661,6 @@ include 'includes/layout_top.php';
                   <?php else: ?>
                     <div class="w-10 h-10 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-bold"><?= e(strtoupper(substr($u['name'], 0, 1))) ?></div>
                   <?php endif; ?>
-                  <form method="POST" enctype="multipart/form-data" class="mt-2 space-y-1">
-                    <input type="hidden" name="action" value="update_user_photo">
-                    <input type="hidden" name="target_id" value="<?= (int)$u['id'] ?>">
-                    <input type="file" name="profile_image" accept="image/png,image/jpeg,image/webp" required class="block w-44 text-[10px] text-slate-500">
-                    <button type="submit" class="text-[11px] bg-slate-100 hover:bg-purple-100 text-slate-700 px-2.5 py-1 rounded-lg font-bold transition">Save Photo</button>
-                  </form>
                 </td>
                 <td class="p-4">
                   <div class="font-bold text-slate-800"><?= e($u['name']) ?> <?= $isSelf ? '<span class="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full ml-1">You</span>' : '' ?></div>
@@ -712,10 +708,19 @@ include 'includes/layout_top.php';
       </div>
       <button type="button" data-close-user-dialog aria-label="Close dialog" class="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
-    <form method="POST" action="settings.php?tab=users" class="space-y-4">
+    <form method="POST" action="settings.php?tab=users" enctype="multipart/form-data" class="space-y-4">
       <input type="hidden" name="csrf_token" value="<?= e(settingsCsrfToken()) ?>">
       <input type="hidden" name="action" value="add_user">
       <div><label for="newUserName" class="settings-field-label">Full Name</label><input id="newUserName" type="text" name="name" autocomplete="name" required autofocus class="settings-field"></div>
+      <div>
+        <label for="newUserProfileImage" class="settings-field-label">Profile Photo (Optional)</label>
+        <div class="flex items-center gap-4">
+          <div id="newUserPhotoPlaceholder" class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-purple-100 text-purple-700 text-2xl"><i class="fa-solid fa-user" aria-hidden="true"></i></div>
+          <img id="newUserPhotoPreview" alt="Selected profile photo preview" class="hidden h-16 w-16 shrink-0 rounded-full border border-slate-200 object-cover">
+          <input id="newUserProfileImage" type="file" name="profile_image" accept="image/png,image/jpeg,image/webp" class="settings-field text-sm">
+        </div>
+        <p class="mt-1 text-xs text-slate-500">JPG, PNG, or WEBP; maximum 2 MB.</p>
+      </div>
       <div><label for="newUsername" class="settings-field-label">Username</label><input id="newUsername" type="text" name="username" autocomplete="username" required class="settings-field"></div>
       <div><label for="newUserPassword" class="settings-field-label">Password</label><input id="newUserPassword" type="password" name="password" autocomplete="new-password" minlength="4" required class="settings-field"></div>
       <div><label for="newUserConfirmPassword" class="settings-field-label">Confirm Password</label><input id="newUserConfirmPassword" type="password" name="confirm_password" autocomplete="new-password" minlength="4" required class="settings-field"></div>
@@ -763,10 +768,37 @@ function confirmDeleteUser(id, name) {
   Swal.fire({ title: 'Remove ' + name + '?', text: "This user will no longer be able to login!", icon: 'warning', showCancelButton: true, confirmButtonColor: '#e11d48', confirmButtonText: 'Yes, remove' })
   .then(res => { if (res.isConfirmed) { document.getElementById('deleteUserId').value = id; document.getElementById('deleteUserForm').requestSubmit(); } });
 }
+let newUserPhotoPreviewUrl = null;
+function resetNewUserPhotoPreview() {
+  const input = document.getElementById('newUserProfileImage');
+  const preview = document.getElementById('newUserPhotoPreview');
+  if (newUserPhotoPreviewUrl) URL.revokeObjectURL(newUserPhotoPreviewUrl);
+  newUserPhotoPreviewUrl = null;
+  input.value = '';
+  preview.removeAttribute('src');
+  preview.classList.add('hidden');
+  document.getElementById('newUserPhotoPlaceholder').classList.remove('hidden');
+}
+function previewNewUserPhoto(input) {
+  const preview = document.getElementById('newUserPhotoPreview');
+  if (newUserPhotoPreviewUrl) URL.revokeObjectURL(newUserPhotoPreviewUrl);
+  newUserPhotoPreviewUrl = null;
+  const file = input.files && input.files[0];
+  if (!file) {
+    resetNewUserPhotoPreview();
+    return;
+  }
+  newUserPhotoPreviewUrl = URL.createObjectURL(file);
+  preview.src = newUserPhotoPreviewUrl;
+  preview.classList.remove('hidden');
+  document.getElementById('newUserPhotoPlaceholder').classList.add('hidden');
+}
+document.getElementById('newUserProfileImage').addEventListener('change', event => previewNewUserPhoto(event.target));
 document.querySelectorAll('[data-open-user-dialog]').forEach(button => {
   button.addEventListener('click', () => {
     const dialog = document.getElementById(button.dataset.openUserDialog);
     if (!dialog || dialog.open) return;
+    if (dialog.id === 'addUserModal') resetNewUserPhotoPreview();
     if (dialog.id === 'changeUserPasswordModal') {
       document.getElementById('passwordTargetId').value = button.dataset.userId;
       document.getElementById('passwordTargetName').textContent = button.dataset.userName;

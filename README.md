@@ -34,8 +34,7 @@ The application keeps a request-wide lock and uses MySQL transactions and row lo
    `CREATE USER 'za_pharmacare_app'@'localhost' IDENTIFIED BY 'use-a-strong-password';`
    `GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES ON za_pharmacare.* TO 'za_pharmacare_app'@'localhost';`
 5. Configure `ZA_DB_HOST`, `ZA_DB_NAME`, `ZA_DB_USER`, `ZA_DB_PASSWORD`, and optionally `ZA_DB_PORT` in the PHP/Apache environment. On shared hosts that do not support custom environment variables, copy `database/db-config.example.php` to `database/db-config.php` and enter the values from the hosting control panel. `database/` is blocked from direct web access, and `database/db-config.php` is ignored by Git. Never commit real database credentials. Restart Apache after changing environment variables.
-6. To preserve existing local CSV records, configure the database variables and run `php scripts/migrate_csv_to_mysql.php --confirm` **before opening the app**. The importer refuses a non-empty MySQL database and leaves the CSV source files untouched.
-7. Give the web server write access to `database/`, `data/`, and `uploads/`, then open `http://localhost/ZA-PharmaCare/login.php`.
+6. Give the web server write access to `database/`, `data/`, and `uploads/`, then open `http://localhost/ZA-PharmaCare/login.php`.
 
 The application creates the MySQL tables on its first request. On a new installation, `ZA_ADMIN_PASSWORD` optionally creates the initial `admin` account. If it is unset, create the first Admin through `install.php`. Set all secrets in the server environment; never commit them to the repository.
 
@@ -62,7 +61,7 @@ For shared hosting, `database/db-config.example.php` shows the private config fi
 
 ## Data and backups
 
-Runtime records are stored in MySQL. Excel-compatible reports are regenerated as CSV files in `data/`, and uploaded files are stored in `uploads/`. The Admin backup page can export each MySQL table as CSV, download a full CSV-table ZIP, and restore that ZIP into MySQL. Existing `database/*.csv` files are migration sources only: keep them until the importer reports a verified import. Local data files and uploads are excluded from Git.
+Runtime records are stored in MySQL. Excel-compatible reports are regenerated as CSV files in `data/`, and uploaded files are stored in `uploads/`. The Admin backup page can export each MySQL table as CSV, download a full CSV-table ZIP, and restore that ZIP into MySQL. Keep the historical `database/mysql-migration-backup.sql` as a separate backup; it represents an older snapshot. Local data files and uploads are excluded from Git.
 
 ## User roles
 
