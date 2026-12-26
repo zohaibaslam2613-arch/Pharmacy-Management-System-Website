@@ -24,6 +24,7 @@
 ## 2. Environment & Configuration (`config.php`)
 
 MySQL, developer security, and fresh-install bootstrap credentials are read from environment variables. MySQL settings use `$_ENV` first, with `getenv()` as a fallback; shared hosts may use the ignored `database/db-config.php`. Direct HTTP access to `database/` is denied.
+The local XAMPP setup uses the ignored `database/db-config.php` for `localhost`, database `za_pharmacare`, and a dedicated `za_pharmacare_app` MySQL account. The application initializes schema 1 and default application settings on the first successful request.
 
 | Env Variable | Default | Purpose |
 | :--- | :--- | :--- |
@@ -176,7 +177,7 @@ The 16 application tables are declared by `MysqlBackedPDO::initializeSchema()` i
 ## 6. Auto-Synchronized Project Structure & Symbols
 
 <!-- AUTO-STRUCTURE:START -->
-_Last synced automatically by `scripts/sync_skills.ps1` on `2026-12-26 17:23:53`._
+_Last synced automatically by `scripts/sync_skills.ps1` on `2026-12-26 18:14:27`._
 
 ### Directory Tree
 ```text
@@ -187,6 +188,7 @@ ZA-PharmaCare/
 │           └── SKILL.md
 ├── .github/
 │   └── workflows/
+│       ├── deploy.yml
 │       ├── main.yml
 │       └── release.yml
 ├── assets/
@@ -256,6 +258,7 @@ ZA-PharmaCare/
 | `config.php` | `Core Bootstrap` | `-` | - |
 | `customers.php` | `requireAdmin()` | `Customer Management` | POST: `add`, `edit`, `udhar_entry`, `delete_udhar_txn`, `clear_udhar`, `delete`; GET: `ajax_udhar_details`, `ajax_ledger`, `filter` |
 | `database/db-config.example.php` | `Public` | `-` | - |
+| `database/db-config.php` | `Public` | `-` | - |
 | `developer.php` | `requireLogin()` | `Developer Profile` | - |
 | `includes/layout_bottom.php` | `Partial` | `-` | - |
 | `includes/layout_top.php` | `Partial` | `-` | - |
