@@ -285,7 +285,7 @@ const PHARMACY = {
   address: <?= json_encode($pharmacy['address']) ?>,
   license: <?= json_encode($pharmacy['license_no'] ?? 'DRAP-LHR-001') ?>,
   taxRate: <?= (float)($pharmacy['tax_rate'] ?? 0) ?>,
-  logo: <?= json_encode(!empty($pharmacy['logo_path']) && file_exists($pharmacy['logo_path']) ? $pharmacy['logo_path'] : '') ?>
+  logo: <?= json_encode(appAssetExists($pharmacy['logo_path'] ?? '') ? appAssetUrl($pharmacy['logo_path']) : '') ?>
 };
 const POS_MEDICINES = <?= json_encode(array_map(static function ($m) use ($posMedicineLabels, $posMedicineGroupKeys) {
     $label = $posMedicineLabels[(int)$m['id']] ?? ['name' => (string)$m['name'], 'strength' => (string)($m['strength'] ?? '')];
@@ -699,7 +699,7 @@ async function processCheckout() {
     buildThermalReceipt(sale);
     const totalQty = sale.items.reduce((s, i) => s + parseInt(i.quantity), 0);
     const hasCold = sale.items.some(i => parseInt(i.is_cold_chain) === 1);
-    const logoHtml = PHARMACY.logo ? `<img src="${PHARMACY.logo}" class="w-12 h-12 mx-auto rounded-xl object-cover mb-1 border">` : '';
+    const logoHtml = PHARMACY.logo ? `<img src="${PHARMACY.logo}" class="brand-logo w-12 h-12 mx-auto rounded-xl object-contain mb-1 border">` : '';
 
     document.getElementById('receiptBody').innerHTML = `
       <div class="text-center border-b border-dashed border-slate-300 pb-3 mb-2">

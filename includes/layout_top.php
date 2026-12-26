@@ -10,7 +10,9 @@ if ($isAjaxRequest) {
 }
 $udharCustomerBadge = (int)$pdo->query("SELECT COUNT(*) FROM customers WHERE udhar_balance > 0")->fetchColumn();
 $userProfileImage = $_SESSION['profile_image'] ?? '';
-$userProfileImageExists = $userProfileImage !== '' && is_file(dirname(__DIR__) . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $userProfileImage));
+$userProfileImageExists = appAssetExists($userProfileImage);
+$userProfileImageUrl = $userProfileImageExists ? appAssetUrl($userProfileImage) : '';
+$pharmacyLogoUrl = appAssetExists($pharmacy['logo_path'] ?? '') ? appAssetUrl($pharmacy['logo_path']) : '';
 
 // Role-aware searchable pages for Header Quick-Jump Search Bar
 $quickNavPages = [
@@ -294,8 +296,8 @@ $quickNavPages = array_values(array_filter($quickNavPages, static fn($p) => !emp
   <aside id="sidebar" class="no-print fixed inset-y-0 left-0 z-40 text-white transform -translate-x-full md:translate-x-0 transition-transform duration-200 flex flex-col">
     <div class="flex flex-col flex-1 min-h-0">
       <div class="sidebar-brand-header p-5 flex items-center gap-3 border-b border-indigo-400/20 shrink-0">
-        <?php if (!empty($pharmacy['logo_path']) && file_exists($pharmacy['logo_path'])): ?>
-          <img src="<?= e($pharmacy['logo_path']) ?>" alt="Logo" class="sidebar-brand-logo w-11 h-11 rounded-xl object-cover bg-white p-0.5 shrink-0 border border-indigo-300/30">
+        <?php if ($pharmacyLogoUrl !== ''): ?>
+          <img src="<?= e($pharmacyLogoUrl) ?>" alt="Logo" class="sidebar-brand-logo brand-logo w-11 h-11 rounded-xl object-cover bg-white p-0.5 shrink-0 border border-indigo-300/30">
         <?php else: ?>
           <div class="sidebar-brand-logo w-11 h-11 bg-[#4F46E5] rounded-xl flex items-center justify-center text-white shrink-0 border border-indigo-300/30">
             <i class="fa-solid fa-kit-medical text-xl"></i>
@@ -406,7 +408,7 @@ $quickNavPages = array_values(array_filter($quickNavPages, static fn($p) => !emp
         <div class="relative">
           <button type="button" id="userMenuButton" aria-controls="userMenu" aria-expanded="false" aria-label="Account options for <?= e($_SESSION['user_name'] ?? 'User') ?>" class="flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-2.5 py-1 hover:bg-[#EEF2FF] transition">
             <?php if ($userProfileImageExists): ?>
-              <img src="<?= e($userProfileImage) ?>" alt="" class="w-8 h-8 rounded-full object-cover">
+              <img src="<?= e($userProfileImageUrl) ?>" alt="" class="brand-avatar w-8 h-8 rounded-full object-cover">
             <?php else: ?>
               <span class="w-8 h-8 rounded-full bg-[#EEF2FF] text-[#3730A3] flex items-center justify-center font-bold">
                 <?= e(strtoupper(substr($_SESSION['user_name'] ?? 'A', 0, 1))) ?>

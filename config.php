@@ -327,6 +327,54 @@ function getPharmacySettings($pdo) {
     ];
 }
 
+function appAssetPath($path) {
+    $path = trim((string)$path);
+    if ($path === '') {
+        return '';
+    }
+
+    $normalized = str_replace('\\', '/', $path);
+    if (preg_match('/^(?:https?:)?\/\//i', $normalized) || preg_match('/^data:/i', $normalized)) {
+        return $normalized;
+    }
+    foreach (['uploads/', 'assets/'] as $publicPrefix) {
+        $position = stripos($normalized, $publicPrefix);
+        if ($position !== false) {
+            $normalized = substr($normalized, $position);
+            break;
+        }
+    }
+
+    $normalized = ltrim($normalized, '/');
+    return $normalized;
+}
+
+function appAssetExists($path) {
+    $relativePath = appAssetPath($path);
+    if ($relativePath === '') {
+        return false;
+    }
+    if (preg_match('/^(?:https?:)?\/\//i', $relativePath) || preg_match('/^data:/i', $relativePath)) {
+        return true;
+    }
+    return is_file(__DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativePath));
+}
+
+function appAssetUrl($path) {
+    $relativePath = appAssetPath($path);
+    if ($relativePath === '') {
+        return '';
+    }
+    if (preg_match('/^(?:https?:)?\/\//i', $relativePath) || preg_match('/^data:/i', $relativePath)) {
+        return $relativePath;
+    }
+    $scriptDirectory = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+    $scriptDirectory = $scriptDirectory === '/' ? '' : rtrim($scriptDirectory, '/');
+    $base = $scriptDirectory === '' ? '' : $scriptDirectory . '/';
+    $encodedPath = implode('/', array_map('rawurlencode', explode('/', $relativePath)));
+    return $base . $encodedPath;
+}
+
 function checkSystemLock($pdo) {
     $current = basename($_SERVER['PHP_SELF']);
     if (in_array($current, ['locked.php', 'unlock.php'], true)) {

@@ -554,7 +554,7 @@ const PHARMACY = {
   phone: <?= json_encode($pharmacy['phone']) ?>,
   address: <?= json_encode($pharmacy['address']) ?>,
   license: <?= json_encode($pharmacy['license_no'] ?? 'DRAP-LHR-001') ?>,
-  logo: <?= json_encode(!empty($pharmacy['logo_path']) && file_exists($pharmacy['logo_path']) ? $pharmacy['logo_path'] : '') ?>
+  logo: <?= json_encode(appAssetExists($pharmacy['logo_path'] ?? '') ? appAssetUrl($pharmacy['logo_path']) : '') ?>
 };
 
 function filterSales() {
@@ -618,7 +618,7 @@ async function viewInvoice(id) {
   const res = await fetch('sales.php?ajax_id=' + id);
   const sale = await res.json();
   const totalQty = (sale.items || []).reduce((s, i) => s + parseInt(i.quantity), 0);
-  const logoHtml = PHARMACY.logo ? `<img src="${escapeHtml(PHARMACY.logo)}" class="w-12 h-12 mx-auto rounded-xl object-cover mb-1 border">` : '';
+  const logoHtml = PHARMACY.logo ? `<img src="${escapeHtml(PHARMACY.logo)}" class="brand-logo w-12 h-12 mx-auto rounded-xl object-contain mb-1 border">` : '';
   const rowsHtml = (sale.items && sale.items.length) ? sale.items.map(i => `
     <tr>
       <td class="py-1.5 font-semibold text-slate-800">${escapeHtml(i.medicine_name)}</td>

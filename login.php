@@ -254,8 +254,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
       <div class="showcase-brand">
         <div class="showcase-brand-logo">
-          <?php if (!empty($pharmacy['logo_path']) && file_exists($pharmacy['logo_path'])): ?>
-            <img src="<?= e($pharmacy['logo_path']) ?>" alt="">
+          <?php $loginLogoUrl = appAssetExists($pharmacy['logo_path'] ?? '') ? appAssetUrl($pharmacy['logo_path']) : ''; ?>
+          <?php if ($loginLogoUrl !== ''): ?>
+            <img src="<?= e($loginLogoUrl) ?>" alt="">
           <?php else: ?>
             <i class="fa-solid fa-prescription-bottle-medical" aria-hidden="true"></i>
           <?php endif; ?>
@@ -271,8 +272,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <div class="login-panel-inner">
         <div class="login-identity">
           <div class="login-emblem" aria-hidden="true">
-            <?php if (!empty($pharmacy['logo_path']) && file_exists($pharmacy['logo_path'])): ?>
-              <img src="<?= e($pharmacy['logo_path']) ?>" alt="">
+            <?php if ($loginLogoUrl !== ''): ?>
+              <img src="<?= e($loginLogoUrl) ?>" alt="">
             <?php else: ?>
               <i class="fa-solid fa-prescription-bottle-medical"></i>
             <?php endif; ?>

@@ -237,9 +237,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!empty($_FILES['logo']['name']) && $_FILES['logo']['error'] === UPLOAD_ERR_OK) {
             $ext = strtolower(pathinfo($_FILES['logo']['name'], PATHINFO_EXTENSION));
             if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif']) && @getimagesize($_FILES['logo']['tmp_name'])) {
-                if (!is_dir('uploads')) mkdir('uploads', 0755, true);
-                $newFile = 'uploads/logo_' . time() . '.' . $ext;
-                if (move_uploaded_file($_FILES['logo']['tmp_name'], $newFile)) {
+                $uploadDirectory = __DIR__ . DIRECTORY_SEPARATOR . 'uploads';
+                if (!is_dir($uploadDirectory)) mkdir($uploadDirectory, 0755, true);
+                $newFile = 'uploads/logo_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+                if (move_uploaded_file($_FILES['logo']['tmp_name'], __DIR__ . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $newFile))) {
                     if ($logoPath && file_exists($logoPath)) @unlink($logoPath);
                     $logoPath = $newFile;
                 }
